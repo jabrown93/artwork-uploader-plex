@@ -60,7 +60,7 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - uses: jabrown93/ci/actions/docker-image@2704620c07f0a50c89aea6995f0820ce839eccc6 # docker-image-v1.0.7
+      - uses: jabrown93/ci/actions/docker-image@15e85599a81c45ff5bdd72291c64c75b3158195c # docker-image-v1.0.8
         with:
           image: ghcr.io/jabrown93/artwork-uploader
           version: ${{ needs.release.outputs.version }}
