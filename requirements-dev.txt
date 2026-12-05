@@ -4,7 +4,7 @@ apprise==2.3.0
     # via -r requirements.in
 ast-serialize==0.13.1
     # via mypy
-bcrypt==5.0.0
+bcrypt==5.1.0
     # via -r requirements.in
 beautifulsoup4==4.15.0
     # via -r requirements.in
