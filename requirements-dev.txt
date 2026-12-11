@@ -90,7 +90,7 @@ pytest-mock==3.17.0
     # via -r requirements-dev.in
 python-engineio==4.15.2
     # via python-socketio
-python-socketio==5.18.1
+python-socketio==5.19.0
     # via flask-socketio
 pyyaml==6.0.4
     # via apprise
