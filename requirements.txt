@@ -31,7 +31,7 @@ flask-socketio==5.7.2
     # via -r requirements.in
 h11==0.16.0
     # via wsproto
-idna==3.20
+idna==3.21
     # via requests
 itsdangerous==2.2.0
     # via flask
