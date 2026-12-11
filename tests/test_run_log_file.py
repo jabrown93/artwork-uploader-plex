@@ -31,7 +31,7 @@ def log_dir(tmp_path, monkeypatch):
 
 @pytest.fixture
 def history(tmp_path):
-    return RunHistory(str(tmp_path / "run_history.json"))
+    return RunHistory(str(tmp_path / "run_history.json"), max_age_days=0)
 
 
 @pytest.fixture(autouse=True)

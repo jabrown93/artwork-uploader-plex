@@ -1,3 +1,5 @@
+## [2.0.6](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.5...v2.0.6) (2026-12-07)
+
 ## [2.0.5](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.4...v2.0.5) (2026-11-30)
 
 ## [2.0.4](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.3...v2.0.4) (2026-11-21)
