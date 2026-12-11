@@ -1,4 +1,4 @@
-FROM python:3.15.3@sha256:e26024c8f50f44ffa46baeff13423da6a23f6e7ee658b38bafa00997770a2f70
+FROM python:3.15.3@sha256:d7b6a37ac99f6b70421289ab39653d5afa3442dbf8da38fe9da1faed005561d8
 
 ENV PATH="/app/venv/bin:$PATH"
 
