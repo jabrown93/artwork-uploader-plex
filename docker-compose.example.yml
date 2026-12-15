@@ -1,6 +1,6 @@
 services:
   artwork_uploader:
-    image: ghcr.io/jabrown93/artwork-uploader:latest@sha256:684b1233201107201843a9cc4a2007e7554c0ca4e1cb5574b5d114ad310fbf2a
+    image: ghcr.io/jabrown93/artwork-uploader:latest@sha256:ddc135c20acba96285d131ded054cc4bba5016901e75582201572ce8978d8760
     container_name: artwork-uploader
     ports:
       - "4567:4567"
