@@ -54,7 +54,7 @@ markupsafe==3.0.4
     #   flask
     #   jinja2
     #   werkzeug
-mypy==2.4.1
+mypy==2.5.0
     # via -r requirements-dev.in
 mypy-extensions==1.2.0
     # via mypy
