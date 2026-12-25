@@ -108,7 +108,7 @@ ruff==0.17.8
     # via -r requirements-dev.in
 schedule==1.2.2
     # via -r requirements.in
-simple-websocket==1.2.1
+simple-websocket==1.2.2
     # via python-engineio
 soupsieve==4.1.6
     # via beautifulsoup4
