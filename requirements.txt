@@ -72,7 +72,7 @@ requests-oauthlib==2.0.0
     #   apprise
 schedule==1.2.2
     # via -r requirements.in
-simple-websocket==1.2.1
+simple-websocket==1.2.2
     # via python-engineio
 soupsieve==4.1.6
     # via beautifulsoup4
