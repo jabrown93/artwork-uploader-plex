@@ -74,7 +74,7 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
-pygments==2.21.0
+pygments==2.21.1
     # via pytest
 pytest==9.2.0
     # via
