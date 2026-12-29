@@ -215,6 +215,10 @@ Artwork Uploader for Plex support two forms of autentication, and you can enable
 
 The web UI is a full interface for the app: configure any setting, launch scrapes, run bulk imports, upload Zip files, consult the run history and view the live log or the archived persistent per-run logs. It supports multiple browser instances against the same server, keeps every instance updated on the state of a running operation, guards against launching two scrapes at once, and lets you cancel an operation that's taking too long. There's a debug mode too, in case you run into issues and want to open a GitHub issue for our inspection.
 
+On the **Uploader** tab, drop or select multiple ZIPs and individual JPG, JPEG, PNG or WebP images together. Files run in order. Cancel stops the current upload and skips the rest. Keep the tab open until the batch finishes.
+
+Name images like `Dune (2021).jpg` or `Severance (2022) - Season 1.png`. For a generic name like `poster.jpg`, enter the Plex title and year. For a collection, enter just its title and leave the year blank. The uploader checks movies and shows first, then tries the collection. These overrides apply to the entire batch, so leave them blank when uploading different titles. Provider-specific global filters apply to ZIPs. Filters you select in the Uploader apply to images too.
+
 It's fully responsive, so it works just as well from your phone. See [Screenshots](#screenshots).
 
 ### Command line

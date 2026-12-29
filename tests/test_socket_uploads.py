@@ -13,6 +13,8 @@ import os
 import re
 import sys
 import tempfile
+from io import BytesIO
+from PIL import Image
 import threading
 from types import ModuleType, SimpleNamespace
 
@@ -22,6 +24,7 @@ from flask import Flask, request
 import web_routes
 from core import globals
 from core.config import Config
+from core.constants import VALID_FILENAME_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -89,7 +92,7 @@ def upload_handlers(monkeypatch, tmp_path):
         return temp_file
 
     monkeypatch.setattr(web_routes.tempfile, "NamedTemporaryFile", create_temp_file)
-    web_routes.setup_socket_handlers(config, re.compile(".*"))
+    web_routes.setup_socket_handlers(config, re.compile(VALID_FILENAME_PATTERN, re.I))
 
     app = Flask(__name__)
     app.config["SECRET_KEY"] = "test-secret"
@@ -123,6 +126,64 @@ def complete_payload():
         "plex_title": None,
         "plex_year": None,
     }
+
+
+@pytest.mark.parametrize("name,format_name", [
+    ("poster.jpg", "JPEG"), ("Dune (2021).JPEG", "JPEG"),
+    ("Dune (2021).png", "PNG"), ("Dune (2021).webp", "WEBP"),
+])
+def test_image_upload(upload_handlers, monkeypatch, name, format_name):
+    emit, created = upload_handlers
+    image = BytesIO()
+    Image.new("RGB", (8, 12)).save(image, format=format_name)
+    globals.plex.movie_or_show = lambda title, year: ("Movie", 42, title, year)
+    processed = []
+
+    def process(instance, files, skipped, title, author, source, *args, **kwargs):
+        processed.extend(files)
+        assert source == "Upload"
+        with open(files[0]["path"], "rb") as saved:
+            assert saved.read() == image.getvalue()
+
+    monkeypatch.setattr(sys.modules["artwork_uploader"], "process_uploaded_artwork", process)
+    assert emit("upload_artwork_chunk", "client-a", dict(chunk_payload(image.getvalue()), fileName=name)) == "ok"
+    payload = dict(complete_payload(), fileName=name)
+    if name == "poster.jpg":
+        payload.update(plex_title="Dune", plex_year="2021")
+    result = emit("upload_complete", "client-a", payload)
+    assert result == "ok"
+    assert processed[0]["title"] == "Dune"
+    assert processed[0]["file_type"] == "movie_poster"
+    assert not os.path.exists(processed[0]["path"])
+    assert not os.path.exists(created[0].name)
+
+
+@pytest.mark.parametrize("year,expected", [(None, "Collection"), ("2021", "unavailable")])
+def test_image_title_override_after_movie_and_show_miss(upload_handlers, monkeypatch, year, expected):
+    emit, _ = upload_handlers
+    image = BytesIO()
+    Image.new("RGB", (8, 12)).save(image, format="JPEG")
+    globals.plex.movie_or_show = lambda title, year: ("unavailable", None, None, None)
+    processed = []
+    monkeypatch.setattr(sys.modules["artwork_uploader"], "process_uploaded_artwork",
+                        lambda instance, files, *args, **kwargs: processed.extend(files))
+
+    emit("upload_artwork_chunk", "client-a", dict(chunk_payload(image.getvalue()), fileName="poster.jpg"))
+    payload = dict(complete_payload(), fileName="poster.jpg", plex_title="James Bond Collection", plex_year=year)
+    assert emit("upload_complete", "client-a", payload) == "ok"
+    assert processed[0]["media"] == expected
+    assert processed[0]["title"] == "James Bond Collection"
+    if year is None:
+        assert processed[0]["file_type"] == "collection_poster"
+
+
+@pytest.mark.parametrize("name", ["bad.zip", "bad.png", "bad.txt"])
+def test_invalid_file_releases_upload(upload_handlers, name):
+    emit, created = upload_handlers
+    emit("upload_artwork_chunk", "client-a", dict(chunk_payload(b"invalid"), fileName=name))
+    assert emit("upload_complete", "client-a", dict(complete_payload(), fileName=name)) == "error"
+    assert globals.scrapes_running == 0
+    assert not os.path.exists(created[0].name)
 
 
 def emit_in_thread(emit, event, sid, data):
@@ -424,8 +485,7 @@ def test_processing_exception_releases_only_its_upload(upload_handlers, monkeypa
     emit("upload_artwork_chunk", "client-a", chunk_payload(b"archive"))
     emit("upload_artwork_chunk", "client-b", chunk_payload(b"pending", total_chunks=2))
 
-    with pytest.raises(RuntimeError, match="processing failed"):
-        emit("upload_complete", "client-a", complete_payload())
+    assert emit("upload_complete", "client-a", complete_payload()) == "error"
 
     assert globals.scrapes_running == 1
     assert globals.scrape_type == "upload"
@@ -460,7 +520,8 @@ def test_processing_completion_releases_one_run(upload_handlers, monkeypatch, ca
     monkeypatch.setattr(sys.modules["artwork_uploader"], "process_uploaded_artwork", process)
     emit("upload_artwork_chunk", "client-a", chunk_payload(b"archive"))
     emit("upload_artwork_chunk", "client-b", chunk_payload(b"pending", total_chunks=2))
-    emit("upload_complete", "client-a", complete_payload())
+    result = emit("upload_complete", "client-a", complete_payload())
+    assert result == ("abort" if cancel_during else "ok")
 
     assert globals.scrapes_running == 1
     assert globals.scrape_type == "upload"
@@ -485,8 +546,7 @@ def test_last_processing_failure_clears_run_state_and_progress(upload_handlers, 
     emit("upload_artwork_chunk", "client-a", chunk_payload(b"archive"))
     globals.cancel_scrape = True
 
-    with pytest.raises(RuntimeError, match="invalid archive"):
-        emit("upload_complete", "client-a", complete_payload())
+    assert emit("upload_complete", "client-a", complete_payload()) == "abort"
 
     assert globals.scrapes_running == 0
     assert globals.scrape_type == "stopped"
@@ -516,8 +576,7 @@ def test_second_temp_directory_failure_removes_first_and_releases_run(upload_han
     monkeypatch.setattr(web_routes.tempfile, "mkdtemp", mkdtemp)
     emit("upload_artwork_chunk", "client-a", chunk_payload(b"archive"))
 
-    with pytest.raises(OSError, match="cannot create extraction directory"):
-        emit("upload_complete", "client-a", complete_payload())
+    assert emit("upload_complete", "client-a", complete_payload()) == "error"
 
     assert globals.scrapes_running == 0
     assert globals.scrape_type == "stopped"
@@ -533,8 +592,7 @@ def test_completion_log_failure_releases_run(upload_handlers, monkeypatch):
         raise RuntimeError("logging failed")
 
     monkeypatch.setattr(web_routes, "update_log", fail)
-    with pytest.raises(RuntimeError, match="logging failed"):
-        emit("upload_complete", "client-a", complete_payload())
+    assert emit("upload_complete", "client-a", complete_payload()) == "error"
 
     assert globals.scrapes_running == 0
     assert globals.scrape_type == "stopped"
