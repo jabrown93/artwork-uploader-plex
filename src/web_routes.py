@@ -2278,6 +2278,10 @@ def extract_and_list_zip(
                         else:
                             resolve_cache[cache_key] = result
                             media_type, tmdb_id, title, year, candidate_title = result
+                            # A title-only override can still name a collection after a clean Plex miss.
+                            if media_type is None and artwork["media"] == "Collection" and lookup_year is None:
+                                media_type = "Collection"
+                                candidate_title = original_title
 
                     if media_type == "Error":
                         update_log(instance, f"❌ {filename} • {zip_author} | Error searching Plex")

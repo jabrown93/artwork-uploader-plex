@@ -217,7 +217,7 @@ The web UI is a full interface for the app: configure any setting, launch scrape
 
 On the **Uploader** tab, drop or select multiple ZIPs and individual JPG, JPEG, PNG or WebP images together. Files run in order. Cancel stops the current upload and skips the rest. Keep the tab open until the batch finishes.
 
-Name images like `Dune (2021).jpg` or `Severance (2022) - Season 1.png`. For a generic name like `poster.jpg`, enter the Plex title and year. These overrides apply to the entire batch, so leave them blank when uploading different titles. Provider-specific global filters apply to ZIPs. Filters you select in the Uploader apply to images too.
+Name images like `Dune (2021).jpg` or `Severance (2022) - Season 1.png`. For a generic name like `poster.jpg`, enter the Plex title and year. For a collection, enter just its title and leave the year blank. The uploader checks movies and shows first, then tries the collection. These overrides apply to the entire batch, so leave them blank when uploading different titles. Provider-specific global filters apply to ZIPs. Filters you select in the Uploader apply to images too.
 
 It's fully responsive, so it works just as well from your phone. See [Screenshots](#screenshots).
 

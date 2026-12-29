@@ -158,6 +158,25 @@ def test_image_upload(upload_handlers, monkeypatch, name, format_name):
     assert not os.path.exists(created[0].name)
 
 
+@pytest.mark.parametrize("year,expected", [(None, "Collection"), ("2021", "unavailable")])
+def test_image_title_override_after_movie_and_show_miss(upload_handlers, monkeypatch, year, expected):
+    emit, _ = upload_handlers
+    image = BytesIO()
+    Image.new("RGB", (8, 12)).save(image, format="JPEG")
+    globals.plex.movie_or_show = lambda title, year: ("unavailable", None, None, None)
+    processed = []
+    monkeypatch.setattr(sys.modules["artwork_uploader"], "process_uploaded_artwork",
+                        lambda instance, files, *args, **kwargs: processed.extend(files))
+
+    emit("upload_artwork_chunk", "client-a", dict(chunk_payload(image.getvalue()), fileName="poster.jpg"))
+    payload = dict(complete_payload(), fileName="poster.jpg", plex_title="James Bond Collection", plex_year=year)
+    assert emit("upload_complete", "client-a", payload) == "ok"
+    assert processed[0]["media"] == expected
+    assert processed[0]["title"] == "James Bond Collection"
+    if year is None:
+        assert processed[0]["file_type"] == "collection_poster"
+
+
 @pytest.mark.parametrize("name", ["bad.zip", "bad.png", "bad.txt"])
 def test_invalid_file_releases_upload(upload_handlers, name):
     emit, created = upload_handlers
