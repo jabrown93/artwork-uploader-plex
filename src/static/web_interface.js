@@ -3035,130 +3035,91 @@ dropArea.addEventListener("drop", (e) => {
     e.preventDefault();
     dropArea.classList.remove("highlight");
 
-    const file = e.dataTransfer.files[0];
-    const form = document.getElementById("upload_form");
+    uploadFiles(Array.from(e.dataTransfer.files));
+});
 
-    if (!form.checkValidity()) {
-        form.classList.add('was-validated');
-        return;
-    }
-    if (file && file.name.endsWith(".zip")) {
-        uploadFile(file);
-    } else {
-        alert("Please drop a valid ZIP file.");
+dropArea.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        dropArea.click();
     }
 });
 
 dropArea.addEventListener("click", () => {
-    const form = document.getElementById("upload_form");
-    
-    if (!form.checkValidity()) {
-        form.classList.add('was-validated');
-        return;
-    }
-    let input = document.createElement("input");
+    if (uploading || dropArea.classList.contains("disabled")) return;
+    const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".zip";
-    input.onchange = (e) => {
-        let file = e.target.files[0];
-        if (file) uploadFile(file);
-    };
+    input.multiple = true;
+    input.accept = ".zip,.jpg,.jpeg,.png,.webp";
+    input.onchange = () => uploadFiles(Array.from(input.files));
     input.click();
 });
 
-function uploadFile(file) {
+let uploading = false;
 
-    const reader = new FileReader();
-
-    let offset = 0;
-    let isAborted = false;
-
-    reader.onload = function (event) {
-        const arrayBuffer = event.target.result;
-        const totalChunks = Math.ceil(arrayBuffer.byteLength / CHUNK_SIZE);
-        let startTime = performance.timeOrigin + performance.now();
-
-        function arrayBufferToBase64(buffer) {
-            return new Promise((resolve) => {
-                const blob = new Blob([buffer]);
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                    let base64Data = reader.result.split(",")[1]; // Extract only the Base64 part
-                    resolve(base64Data);
-                };
-                reader.readAsDataURL(blob);
-            });
-        }
-
-        function sendChunk() {
-            if (isAborted) return;
-
-            if (offset >= arrayBuffer.byteLength) {
-                console.log("All chunks sent, emitting upload_complete event.");
-
-                // Collect checked input fields with ids starting with "upload-option-"
-                let options = [];
-                document.querySelectorAll('[id^="upload-option-"]:checked').forEach(checkbox => {
-                    options.push(checkbox.value);
-                });   
-                
-                // Collect checked checkboxes with ids starting with "upload-filter-"
-                let filters = [];
-                if (!document.getElementById("upload-filters-global").checked) {
-                    document.querySelectorAll('[id^=upload-filter-]:checked').forEach(checkbox => {
-                        filters.push(checkbox.value);
-                    });
-                }
-
-                const plex_year = document.getElementById("plex_year").value;
-                const plex_title = document.getElementById("plex_title").value;
-
-                socket.emit("upload_complete", {
-                    instance_id: instanceId,
-                    fileName: file.name,
-                    options: options,
-                    filters: filters,
-                    plex_title: plex_title,
-                    plex_year: plex_year
-                });
-
-                return; // Ensure no further execution in this function
-            }
-
-            const chunk = arrayBuffer.slice(offset, offset + CHUNK_SIZE);
-
-            arrayBufferToBase64(chunk).then(base64Chunk => {
-                if (isAborted) return;
-                
-                let currentTime = performance.timeOrigin + performance.now();
-                let totalSize = arrayBuffer.byteLength / 1000000;
-                socket.emit("upload_artwork_chunk", {
-                    instance_id: instanceId,
-                    fileName: file.name,
-                    chunkData: base64Chunk,
-                    chunkIndex: offset / CHUNK_SIZE,
-                    totalChunks: totalChunks,
-                    totalSize: totalSize,
-                    startTime: startTime,
-                    currentTime: currentTime
-                }, (ack) => {
-                    if (ack === "ok") {
-                        if (isAborted) return;
-
-                        offset += CHUNK_SIZE; // Offset is in bytes
-                        sendChunk();
-                    } else if (ack === "abort") {
-                        isAborted = true;
-                        return;
-                    } else {
-                        console.error("Backend failed to acknowledge chunk.")
-                    }
-                });
-            });
-        }
-        sendChunk();
+async function uploadFiles(files) {
+    if (uploading || dropArea.classList.contains("disabled") || !files.length) return;
+    const form = document.getElementById("upload_form");
+    if (!form.checkValidity()) {
+        form.classList.add("was-validated");
+        return;
+    }
+    const checked = prefix => Array.from(
+        document.querySelectorAll('[id^="' + prefix + '"]:checked'), box => box.value
+    );
+    const settings = {
+        options: checked("upload-option-"),
+        filters: document.getElementById("upload-filters-global").checked ? [] : checked("upload-filter-"),
+        plex_title: document.getElementById("plex_title").value.trim(),
+        plex_year: document.getElementById("plex_year").value
     };
-    reader.readAsArrayBuffer(file);
+    const status = document.getElementById("upload-batch-status");
+    const failed = [];
+    uploading = true;
+    try {
+        for (const [index, file] of files.entries()) {
+            status.textContent = `File ${index + 1} of ${files.length} · ${file.name}`;
+            if (!file.size || !/\.(zip|jpe?g|png|webp)$/i.test(file.name)) {
+                failed.push(file.name);
+                continue;
+            }
+            const result = await uploadFile(file, settings);
+            if (result === "abort") {
+                status.textContent = "Upload canceled. Remaining files were skipped.";
+                return;
+            }
+            if (result !== "ok") failed.push(file.name);
+        }
+        status.textContent = failed.length
+            ? "Could not upload: " + failed.join(", ")
+            : `Finished processing ${files.length} file(s). See the log for results.`;
+    } catch (error) {
+        status.textContent = "Upload interrupted. " + error.message;
+    } finally {
+        uploading = false;
+    }
+}
+
+async function uploadFile(file, settings) {
+    const upload = {instance_id: instanceId, fileName: file.name};
+    const startTime = Date.now();
+    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+        const chunkData = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file.slice(offset, offset + CHUNK_SIZE));
+        });
+        if (!socket.connected) throw new Error("Disconnected from server.");
+        const ack = await new Promise(resolve => socket.emit("upload_artwork_chunk", {
+            ...upload, chunkData, chunkIndex: offset / CHUNK_SIZE,
+            totalChunks: Math.ceil(file.size / CHUNK_SIZE),
+            totalSize: file.size / 1000000, startTime, currentTime: Date.now()
+        }, resolve));
+        if (ack !== "ok") return ack;
+    }
+    // Wait for processing and cleanup before reusing this socket, even for identical names.
+    return new Promise(resolve => socket.emit("upload_complete", {...upload, ...settings}, resolve));
 }
 
 socket.on("upload_progress", function (data) {

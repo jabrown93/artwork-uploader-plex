@@ -13,6 +13,8 @@ The routes are organized into:
 import errno, os, logging, flask.cli, sys, re, base64, hmac, shutil, socket, tempfile, zipfile, subprocess, threading, uuid, requests, json, time
 import unicodedata
 from typing import Optional
+from contextlib import closing, nullcontext
+from PIL import Image
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from packaging import version
@@ -1709,7 +1711,7 @@ def setup_socket_handlers(
                 # Fork: stored on the per-upload entry (keyed by sid+file_name) rather than a
                 # shared global, so two concurrent uploads never clobber each other's run label,
                 # start time, or log file.
-                run_label = file_name.split(".zip")[0].strip()
+                run_label = os.path.splitext(file_name)[0].strip()
                 clean_file_name = run_label.replace(" (", "_").replace(")", "").replace(" - ", "_").replace(" • ", "_").replace(" ", "_")
                 log_label = f"upload_{clean_file_name}"
                 run_start = (
@@ -1877,7 +1879,7 @@ def setup_socket_handlers(
                 f'Upload complete event received for {file_name}, but with '
                 f'{chunks_received} of {expected_chunks}, some chunks are missing.'
             )
-            return
+            return "error"
 
         temp_path = upload["temp_path"]
         try:
@@ -1902,6 +1904,10 @@ def setup_socket_handlers(
                 upload.get("run_label"),
                 upload.get("start_time"),
             )
+            return "abort" if globals.cancel_scrape else "ok"
+        except Exception:
+            logger.exception("Failed to process upload %r", file_name)
+            return "abort" if globals.cancel_scrape else "error"
         finally:
             # save_uploaded_file moves the temp file into place itself; this only catches the
             # case where it never got there (an exception before the move).
@@ -1962,15 +1968,14 @@ def save_uploaded_file(
     extract_dir = None
     try:
         extract_dir = tempfile.mkdtemp()
-        # Move to a proper file location with correct filename for processing
+        if not file_name.lower().endswith(".zip") and not filename_pattern.fullmatch(file_name):
+            raise ValueError("Unsupported upload type")
         temp_zip_path = os.path.join(temp_zip_folder, file_name)
 
         shutil.move(temp_upload_path, temp_zip_path)
         debug_me(f"Moved {file_name} to temporary path: {temp_zip_folder}")
 
-        debug_me(f"Saved ZIP file: {temp_zip_path}")
-
-        update_log(instance, f"📦 {os.path.basename(temp_zip_path)} • Extracting ZIP file and parsing files...")
+        update_log(instance, f"📦 {file_name} • Parsing artwork...")
         extracted_files, skipped, zip_title, zip_author, zip_source = extract_and_list_zip(
             instance,
             temp_zip_path,
@@ -1984,8 +1989,8 @@ def save_uploaded_file(
         )
         if globals.cancel_scrape:
             notify_web(instance, "progress_bar", {"message": "Parsing canceled by user...", "percent": 100})#, "bar_type": bar_type, "bar_speed": bar_speed})
-            update_log(instance, f"🛑 {os.path.basename(temp_zip_path)} • ZIP file parsing canceled by user")
-            update_status(instance, f"ZIP file parsing canceled by user", color=StatusColor.WARNING.value)
+            update_log(instance, f"🛑 {file_name} • Parsing canceled by user")
+            update_status(instance, "Parsing canceled by user", color=StatusColor.WARNING.value)
             RunHistory().add_run(
                 run_type=RunType.UPLOAD.value,
                 label=run_label or "unknown",
@@ -1996,12 +2001,10 @@ def save_uploaded_file(
             )
             return
 
-        # Delete the ZIP file after extraction, so it is not held while the artwork is processed
         try:
-            os.remove(temp_zip_path)
-            debug_me(f"Deleted temporary ZIP file: {temp_zip_path}")
+            Path(temp_zip_path).unlink(missing_ok=True)
         except OSError as e:
-            debug_me(f"Error deleting temporary ZIP file: {e}")
+            debug_me(f"Error deleting temporary upload: {e}")
 
         process_uploaded_artwork(instance, extracted_files, skipped, zip_title, zip_author, zip_source, options, filters, plex_title, plex_year, run_label=run_label, start_time=start_time)
 
@@ -2120,7 +2123,7 @@ def extract_and_list_zip(
     sort_key_func
 ) -> tuple[list, int, str, str, str]:
     """
-    Extract a ZIP file, flatten directories, and return a list of valid image files.
+    Parse an uploaded image or the flattened contents of a ZIP file.
 
     Args:
         zip_path: Path to the ZIP file
@@ -2142,12 +2145,21 @@ def extract_and_list_zip(
     filtered_files = 0
     errored_files = 0
 
-    debug_me(f"Extracting ZIP file: {zip_path} to {extract_dir}")
+    single_image = Path(zip_path).suffix.lower() != ".zip"
 
     # For ThePosterDB, extract title and author from filename
     pattern = r"^(?P<title>.+?)\s+set by\s+(?P<author>.+?)\s*-"
     match = re.search(pattern, os.path.basename(zip_path), re.IGNORECASE)
-    if match:
+    if single_image:
+        zip_source = ScraperSource.UPLOAD.value
+        zip_title = Path(zip_path).stem
+        with closing(Image.open(zip_path, formats=["JPEG", "PNG", "WEBP"])) as image:
+            if image.format != Image.registered_extensions().get(Path(zip_path).suffix.lower()):
+                raise ValueError("Image format does not match filename")
+            if Image.MAX_IMAGE_PIXELS and image.width * image.height > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("Image exceeds Pillow's pixel limit")
+            image.load()
+    elif match:
         zip_source = ScraperSource.THEPOSTERDB.value
         zip_title = match.group("title").strip()
         zip_author = match.group("author").strip()
@@ -2164,10 +2176,13 @@ def extract_and_list_zip(
     master_filters = (
         globals.config.tpdb_filters if zip_source == ScraperSource.THEPOSTERDB.value
         else globals.config.mediux_filters
-    ) if globals.config else []
-    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-        # Pre-process the file list to determine source and extract valid files
-        zip_infos = [zip_info for zip_info in zip_ref.infolist() if os.path.basename(zip_info.filename) and not os.path.basename(zip_info.filename).startswith(".") and os.path.basename(zip_info.filename) not in {"ds_store", "__macosx"}]
+    ) if globals.config and not single_image else []
+    with nullcontext() if single_image else zipfile.ZipFile(zip_path) as zip_ref:
+        zip_infos = [None] if single_image else [
+            info for info in zip_ref.infolist()
+            if os.path.basename(info.filename) and not os.path.basename(info.filename).startswith(".")
+            and os.path.basename(info.filename) not in {"ds_store", "__macosx"}
+        ]
         total_files_in_zip = len(zip_infos)
         
         notify_web(instance, "progress_bar", { "percent": 0, "message": "Parsing...", "bar_type": "main", "bar_speed": "fast" })
@@ -2181,7 +2196,7 @@ def extract_and_list_zip(
         for n, zip_info in enumerate(zip_infos, 1):
             if globals.cancel_scrape:
                 break
-            filename = os.path.basename(zip_info.filename)  # Get filename only (ignore paths)
+            filename = os.path.basename(zip_path if single_image else zip_info.filename)
             debug_me(f"{n} / {total_files_in_zip} • Processing '{filename}'")
             percent = (n/total_files_in_zip)*100 if total_files_in_zip > 0 else 0
             message = f"Parsing {n} of {total_files_in_zip} • {filename}"
@@ -2211,8 +2226,11 @@ def extract_and_list_zip(
             elif filename_pattern.match(filename):
                 full_path = os.path.join(extract_dir, filename)
 
-                with zip_ref.open(zip_info) as source, open(full_path, "wb") as target:
-                    target.write(source.read())
+                if single_image:
+                    shutil.move(zip_path, full_path)
+                else:
+                    with zip_ref.open(zip_info) as source, open(full_path, "wb") as target:
+                        shutil.copyfileobj(source, target)
 
                 md5 = calculate_file_md5(full_path)
 
@@ -2241,7 +2259,7 @@ def extract_and_list_zip(
                 artwork["author"] = zip_author
                 # Determine media type via Plex lookup if not a collection, find TMDb ID, title
                 # and year in the process for better matching later when processing artwork items
-                if artwork["media"] != "Collection":
+                if artwork["media"] != "Collection" or (single_image and (plex_title or plex_year)):
                     # Fork: _resolve_plex_title tries progressively looser title variants
                     # (movie_or_show alone only tries the literal one), and PlexLookupError
                     # keeps a transient per-library index error from being cached as a miss.
@@ -2260,6 +2278,10 @@ def extract_and_list_zip(
                         else:
                             resolve_cache[cache_key] = result
                             media_type, tmdb_id, title, year, candidate_title = result
+                            # A title-only override can still name a collection after a clean Plex miss.
+                            if media_type is None and artwork["media"] == "Collection" and lookup_year is None:
+                                media_type = "Collection"
+                                candidate_title = original_title
 
                     if media_type == "Error":
                         update_log(instance, f"❌ {filename} • {zip_author} | Error searching Plex")

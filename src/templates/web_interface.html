@@ -698,7 +698,7 @@
                                                 &nbsp;<i onclick="event.preventDefault(); event.stopPropagation();" class="bi bi-info-circle" data-bs-toggle="tooltip"
                                                 data-bs-title="TPDb only: Lets a run replace artwork it applied earlier when the same artist has posted a newer
                                                 version of it. Artwork you set by hand and artwork from a different artist are left alone, and it only ever moves forward to a newer upload. Needs
-                                                skip locked artwork and track artwork IDs enabled. (NOTE: Does not apply to uploaded ZIP files.)"></i></span></label>
+                                                skip locked artwork and track artwork IDs enabled. (NOTE: Does not apply to uploaded files.)"></i></span></label>
                                         </div>
                                         <div class="form-check form-switch mt-2">
                                             <input class="form-check-input" type="checkbox" value="local_library_matching" id="local_library_matching"/>
@@ -1241,11 +1241,12 @@
                         <i class="bi bi-exclamation-triangle"></i>&ensp;The <code>Force</code> option has been enabled. This run will overwrite any existing assets.
                     </div>
                 </div>
-                <div class="row mb-0 shadow-sm rounded-4" id="drop-area">
+                <div class="row mb-0 shadow-sm rounded-4" id="drop-area" role="button" tabindex="0">
                     <p><i class="bi bi-1-square"></i>&ensp;Check any options or customize filters.</p>
-                    <p><i class="bi bi-2-square"></i>&ensp;Drop a ZIP file from ThePosterDB.com or MediUX.pro here - or click to select one.</p>
-                    <p><i class="bi bi-3-square"></i>&ensp;The app will try to determine whether the artwork is for a TV show or a movie / collection or if it contains a mix of assets.</p>
+                    <p><i class="bi bi-2-square"></i>&ensp;Drop ZIPs or images here, or click to choose files. Supports JPG, JPEG, PNG and WebP.</p>
+                    <p><i class="bi bi-3-square"></i>&ensp;Name images like <code>Dune (2021).jpg</code> or enter a Plex title and year below. Overrides apply to every file.</p>
                 </div>
+                <div id="upload-batch-status" class="mt-2 text-break" role="status"></div>
                 <div id="progress-container" class="row mt-3 mb-3" style="display:none">
                     <div class="col">
                         <p>Uploading... <span id="progress-text">0%</span></p>
