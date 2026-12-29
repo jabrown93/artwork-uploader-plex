@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   release:
-    uses: jabrown93/ci/.github/workflows/docker-release.yml@bdf1650c6e578fd24368e1c769fc2b5d0548bf6e # workflows-v3.0.11
+    uses: jabrown93/ci/.github/workflows/docker-release.yml@8760a59944ebcfe98b00365ed6fe6fb1dd95a4b8 # workflows-v3.0.12
     permissions:
       contents: write
     with:
