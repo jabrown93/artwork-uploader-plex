@@ -14,6 +14,7 @@ from models.options import Options
 from models.callbacks import ProcessingCallbacks
 from utils.utils import elapsed_time
 from core import globals
+from core.enums import ScraperSource
 from core.exceptions import (
     PlexConnectorException,
     ScraperException,
@@ -258,6 +259,8 @@ class ArtworkProcessor:
         title = override_title if override_title else zip_title if zip_title else "Unknown"
         author = zip_author if zip_author else "Unknown"
         source = zip_source if zip_source else "Unknown"
+        kind = "image" if source == ScraperSource.UPLOAD.value else "ZIP file"
+        origin = {"mediux": "MediUX ZIP file", "theposterdb": "TPDb ZIP file"}.get(source, kind)
 
         if total_files > 0:
             # ZIP file titles don't contain year info, even for ZIPs of single movies or TV shows
@@ -265,10 +268,10 @@ class ArtworkProcessor:
             # We determine if it's a single movie/TV ZIP by checking if the title of the ZIP file is part of the title of the first file
             # Otherwise we assume it's a ZIP file containing artwork for multiple shows/movies/collections and leave year as None
             year = file_list[0].get('year', 'unknown') if title in file_list[0].get('title', 'unknown') else None
-            self.callbacks.debug(f"Processing {total_files} files from {source} ZIP file for {title}{f' ({year})' if year else ''}")
+            self.callbacks.debug(f"Processing {total_files} files from {source} {kind} for {title}{f' ({year})' if year else ''}")
         else:
             year = None
-            self.callbacks.debug("No files to process in uploaded ZIP file")
+            self.callbacks.debug(f"No files to process in uploaded {kind}")
         
         processed_files = 0
         success_counter = 0  # Mutable counter to track successful uploads
@@ -276,9 +279,9 @@ class ArtworkProcessor:
 
         # Initial progress update
         self.callbacks.debug("Processing uploaded file...")
-        self.callbacks.progress(0, total_files, "Processing ZIP file")
+        self.callbacks.progress(0, total_files, f"Processing {kind}")
 
-        self.callbacks.log(f"⚙️ {title}{f' ({year})' if year else ''} • {author} | Obtained {total_files + skipped} asset(s) from uploaded {'MediUX' if source=="mediux" else 'TPDb'} ZIP file.")
+        self.callbacks.log(f"⚙️ {title}{f' ({year})' if year else ''} • {author} | Obtained {total_files + skipped} asset(s) from uploaded {origin}.")
         if skipped > 0:
             self.callbacks.log(f"⏩ {title}{f' ({year})' if year else ''} • {author} | Skipping {skipped} asset(s) based on filters. Processing {total_files} asset(s).")
 
@@ -286,7 +289,7 @@ class ArtworkProcessor:
             if globals.cancel_scrape:
                 break
             # Update progress
-            self.callbacks.progress(index, total_files, f"Processing ZIP file • {index} of {total_files}")
+            self.callbacks.progress(index, total_files, f"Processing {kind} • {index} of {total_files}")
             # Override title if provided
             if override_title:
                 artwork['title'] = override_title
@@ -383,4 +386,4 @@ class ArtworkProcessor:
 
         else:
             self.callbacks.log(f"✔️ {title}{f' ({year})' if year else ''} • {author} | {total_files} file(s) processed • {success_counter} asset(s) updated{failed_note}.")
-            self.callbacks.progress(total_files, total_files, f"Processing ZIP file • {total_files} of {total_files}")
+            self.callbacks.progress(total_files, total_files, f"Processing {kind} • {total_files} of {total_files}")
