@@ -5,8 +5,8 @@ This module provides version metadata for the application.
 Import version information from here rather than hardcoding it elsewhere.
 """
 
-__version__ = "2.0.8"
-__version_info__ = (2, 0, 8, "patch")
+__version__ = "2.1.0"
+__version_info__ = (2, 1, 0, "minor")
 __author__ = "mscodemonkey"
 __license__ = "MIT"
 __url__ = "https://github.com/mscodemonkey/artwork-uploader-plex"
