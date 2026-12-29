@@ -1,3 +1,9 @@
+## [2.1.0](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.8...v2.1.0) (2026-12-29)
+
+### Features
+
+* Accept multiple ZIPs and standalone images in the web uploader ([#180](https://github.com/jabrown93/artwork-uploader-plex/issues/180)) ([2dbbfe0](https://github.com/jabrown93/artwork-uploader-plex/commit/2dbbfe0c23855ecc0dfddf82586c7ad6bce3d726))
+
 ## [2.0.8](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.7...v2.0.8) (2026-12-21)
 
 ## [2.0.7](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.6...v2.0.7) (2026-12-15)
