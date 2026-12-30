@@ -1,3 +1,13 @@
+## [3.0.0](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.1.0...v3.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* Replace PUID and PGID with Compose user or Kubernetes runAsUser and runAsGroup.
+
+### Build System
+
+* run on Docker Hardened Python Alpine as a non-root user ([#181](https://github.com/jabrown93/artwork-uploader-plex/issues/181)) ([485de0f](https://github.com/jabrown93/artwork-uploader-plex/commit/485de0fa844296bd0b6613ad9d9fa1b8c16084cf))
+
 ## [2.1.0](https://github.com/jabrown93/artwork-uploader-plex/compare/v2.0.8...v2.1.0) (2026-12-29)
 
 ### Features
