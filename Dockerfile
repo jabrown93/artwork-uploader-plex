@@ -11,15 +11,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH="/app/src:/app/deps"
 
-COPY --from=builder /sbin/tini /sbin/tini
+COPY --from=builder /sbin/tini /usr/bin/tini
 COPY --from=builder /app/deps /app/deps
 COPY src/ /app/src/
-COPY entrypoint.py /entrypoint.py
 
 EXPOSE 4567
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; exit(0 if urllib.request.urlopen('http://localhost:4567/api/health').getcode() == 200 else 1)"]
 
-# Only the launcher needs root to switch to the configured PUID and PGID.
-USER 0
-ENTRYPOINT ["/sbin/tini", "--", "python", "-I", "-S", "/entrypoint.py"]
+ENTRYPOINT ["/usr/bin/tini", "--", "python", "/app/src/artwork_uploader.py"]

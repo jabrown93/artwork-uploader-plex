@@ -20,7 +20,7 @@ MIN_PYTHON_MINOR = 12
 DEFAULT_WEB_PORT = 4567
 DEFAULT_IP_BINDING = "auto"  # Fork: HTTPS / IP binding - "auto" (dual-stack), "ipv4", or "ipv6"
 
-# Fork: the container image (Dockerfile/entrypoint.py) mounts /config, /bulk_imports and
+# Fork: the container image (Dockerfile) mounts /config, /bulk_imports and
 # /logs as top-level directories, not subdirectories of the app's working directory, so
 # the defaults below switch to those absolute paths under RUNNING_IN_DOCKER=1. Evaluated
 # directly from the environment (not core.globals) to avoid a circular import and because

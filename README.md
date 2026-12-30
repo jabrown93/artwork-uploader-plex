@@ -81,6 +81,7 @@ services:
   artwork_uploader:
     image: ghcr.io/jabrown93/artwork-uploader:latest
     container_name: artwork-uploader
+    user: "1000:1000"
     ports:
       - "4567:4567"
     volumes:
@@ -108,10 +109,6 @@ services:
     environment:
       - TZ=Europe/London
       - RUNNING_IN_DOCKER=1
-      # User/Group IDs: Change to match your host user (run 'id -u' and 'id -g' to find yours)
-      - PUID=1000
-      - PGID=1000
-
       # Optional: serve HTTPS directly instead of behind a reverse proxy. Mount the
       # certificate and key into the container and point these at the mounted paths.
       # - TLS_CERT_FILE=/config/cert.pem
@@ -129,7 +126,7 @@ Open `http://your_ip_address:4567` in a browser and you're ready to rock and rol
 
 To build locally, run `docker login dhi.io` with your Docker Hub credentials before `make docker-build`. The published GHCR image needs no DHI login.
 
-**PUID/PGID:** like LinuxServer.io images, this container supports setting the user and group IDs at runtime (`id -u` / `id -g` on Linux/macOS) so files created by the container have proper permissions on mounted volumes. These are runtime environment variables, so you can change them without rebuilding the image.
+**File permissions** — Set `user` to the UID and GID that can write to the mounted files and directories (check with `id -u` and `id -g`). When upgrading to the DHI image, replace `PUID` and `PGID` with `user: "UID:GID"` using your existing values. Kubernetes users can set `runAsUser` and `runAsGroup` in the pod security context.
 
 ### From source
 
