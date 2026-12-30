@@ -20,7 +20,7 @@ UPSTREAM_URL=https://github.com/mscodemonkey/artwork-uploader-plex.git
 STATE_FILE="$(git rev-parse --git-path upstream-sync-target)"
 # Paths the fork owns outright (CI, image, packaging, semantic-release versioning);
 # upstream changes there are reported, never taken.
-FORK_OWNED=(.github/workflows Dockerfile entrypoint.sh run.sh Makefile .releaserc.js renovate.json
+FORK_OWNED=(.github/workflows Dockerfile entrypoint.py run.sh Makefile .releaserc.js renovate.json
   CHANGELOG.md pyproject.toml requirements.in requirements-dev.in src/core/__version__.py
   AGENTS.md CLAUDE.md GEMINI.md)
 

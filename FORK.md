@@ -41,7 +41,7 @@ of the target upstream commit and compare.
    a flat path (e.g. `plex/plex_connector.py`) is the same file as `src/plex/plex_connector.py`:
    resolve into the `src/` copy and `git rm` the flat one. Never let a flat copy land.
 4. **Fork-owned paths** keep the fork version and the script restores them automatically:
-   `.github/workflows/`, `Dockerfile`, `entrypoint.sh`, `run.sh`, `Makefile`, `.releaserc.js`,
+   `.github/workflows/`, `Dockerfile`, `entrypoint.py`, `run.sh`, `Makefile`, `.releaserc.js`,
    `renovate.json`, `CHANGELOG.md`, `pyproject.toml`, `requirements*.in`,
    `src/core/__version__.py`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`. Port upstream changes there
    deliberately (e.g. a new `HEALTHCHECK`).
@@ -60,7 +60,7 @@ patch in code.
 | Area | Behavior | Where |
 | --- | --- | --- |
 | Layout | Application code under `src/`; `run.sh` sets `PYTHONPATH`; `tests/conftest.py` puts `src/` on `sys.path`. Deps pinned from `requirements*.in` with `uv pip compile`; Ruff config in `pyproject.toml`. | `src/`, `run.sh`, `pyproject.toml` |
-| Container | `tini` + `gosu` entrypoint; runs as `PUID`/`PGID`, not root. Upstream's `HEALTHCHECK` ported. | `Dockerfile`, `entrypoint.sh` |
+| Container | `tini` + Python entrypoint; runs as `PUID`/`PGID`, not root. Upstream's `HEALTHCHECK` ported. | `Dockerfile`, `entrypoint.py` |
 | Versioning | semantic-release from Conventional Commits writes `src/core/__version__.py` and `CHANGELOG.md`; `beta` is a prerelease line merged back from `main`. Upstream's `bump_version.py` and version strings are not taken. | `.releaserc.js`, `release.yml`, `merge-back.yml` |
 | HTTPS / binding | `tls_cert_file`/`tls_key_file` (env `TLS_CERT_FILE`/`TLS_KEY_FILE`) serve HTTPS; `ip_binding` = `auto` (dual-stack), `ipv4`, `ipv6`. | `src/core/config.py`, `src/web_routes.py` (`start_web_server`), `tests/test_config_tls.py` |
 | Plex lookups | On top of upstream's `PlexLibraryIndex`: a transient per-library error raises `PlexLookupError(message, partial_result)` instead of being cached as a miss; a hit found after an earlier error is partial; `PlexConnector.state_generation` bumps on reconnect and every per-run cache (title, show structure, season/episode) clears with it; `set_tv_libraries`/`set_movie_libraries` snapshot that generation before resolving and discard a resolution a concurrent reconnect() made stale instead of publishing it over the newer reconnect's handles. ZIP imports resolve titles through the same memoized, error-aware cascade (underscore/colon, accent folding, progressive shortening). | `src/core/exceptions.py`, `src/plex/plex_connector.py`, `src/plex/library_index.py`, `src/processors/upload_processor.py`, `src/web_routes.py` (`_resolve_plex_title`), `tests/test_plex_connector_recovery.py`, `tests/test_upload_processor_plex_memoization.py`, `tests/test_extract_and_list_zip.py` |

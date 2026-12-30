@@ -1,19 +1,25 @@
+import runpy
+import sys
 from pathlib import Path
+from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).parents[1]
 
 
-def test_container_uses_init_then_drops_privileges():
+def test_container_uses_init_then_drops_privileges(monkeypatch):
     dockerfile = (ROOT / "Dockerfile").read_text()
-    entrypoint = (ROOT / "entrypoint.sh").read_text()
-
-    assert (
-        'ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh", '
-        '"python", "/app/src/artwork_uploader.py"]' in dockerfile
-    )
+    assert 'ENTRYPOINT ["/sbin/tini", "--", "python", "-I", "-S", "/entrypoint.py"]' in dockerfile
     assert '"--debug"' not in dockerfile
-    assert "USER artwork" not in dockerfile
-    assert 'exec gosu "$PUID:$PGID" "$@"' in entrypoint
+    monkeypatch.setattr(sys, "argv", ["entrypoint.py", "bulk", "urls.txt"])
+    os = Mock(environ={"PUID": "1234", "PGID": "5678"})
+    with patch.dict(sys.modules, os=os):
+        runpy.run_path(str(ROOT / "entrypoint.py"))
+    assert os.mock_calls == [
+        call.setgroups([]),
+        call.setgid(5678),
+        call.setuid(1234),
+        call.execv(sys.executable, [sys.executable, "/app/src/artwork_uploader.py", "bulk", "urls.txt"]),
+    ]
 
 
 def test_published_compose_example_uses_runtime_mount_paths():

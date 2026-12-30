@@ -127,6 +127,8 @@ docker compose up -d
 
 Open `http://your_ip_address:4567` in a browser and you're ready to rock and roll!
 
+To build locally, run `docker login dhi.io` with your Docker Hub credentials before `make docker-build`. The published GHCR image needs no DHI login.
+
 **PUID/PGID:** like LinuxServer.io images, this container supports setting the user and group IDs at runtime (`id -u` / `id -g` on Linux/macOS) so files created by the container have proper permissions on mounted volumes. These are runtime environment variables, so you can change them without rebuilding the image.
 
 ### From source
