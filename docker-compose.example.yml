@@ -1,6 +1,6 @@
 services:
   artwork_uploader:
-    image: ghcr.io/jabrown93/artwork-uploader:latest@sha256:4a4672a27dc48c70fe9fc37c42f99918c2c52ddb6886f030a01cbd74a77edfdc
+    image: ghcr.io/jabrown93/artwork-uploader:latest@sha256:7b4bc6f12fceba83b8497755951046f230217468cc569780d4a1fbd1af79e841
     container_name: artwork-uploader
     user: "1000:1000"
     # Bypass gosu on the pinned v2.1.0 image. Remove when upgrading to DHI.
